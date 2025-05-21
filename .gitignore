@@ -1,0 +1,17 @@
+# 빌드 결과물
+build/
+dist/
+dmg_folder/
+AutoClicker.dmg
+
+# PyInstaller 관련
+*.spec
+
+# Python 캐시
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# macOS 시스템 파일
+.DS_Store
