@@ -1,6 +1,5 @@
 import tkinter as tk
 from datetime import datetime, timedelta, timezone
-import requests
 import time
 import Quartz.CoreGraphics as CG
 from pynput import mouse
@@ -16,25 +15,7 @@ def click(x, y):
     CG.CGEventPost(CG.kCGHIDEventTap, event_down)
     CG.CGEventPost(CG.kCGHIDEventTap, event_up)
 
-# 서버 시간 가져오기 + 네트워크 지연 보정
-def get_adjusted_server_time():
-    try:
-        start_time = datetime.now(timezone.utc)
-        response = requests.get('http://www.jypfans.com')
-        end_time = datetime.now(timezone.utc)
-
-        server_time_str = response.headers['Date']
-        server_time_dt = datetime.strptime(server_time_str, '%a, %d %b %Y %H:%M:%S GMT')
-
-        network_delay = (end_time - start_time).total_seconds() / 2
-        adjusted_time = server_time_dt + timedelta(seconds=network_delay)
-        return adjusted_time.replace(tzinfo=timezone.utc)
-
-    except Exception as e:
-        print("서버 시간 가져오기 실패:", e)
-        return datetime.now(timezone.utc)
-
-# 클릭 실행 함수
+# 클릭 실행 함수 (로컬 시간 기준)
 def start_clicking():
     try:
         year = int(entry_year.get())
@@ -45,8 +26,8 @@ def start_clicking():
         second = int(entry_second.get())
         millisecond = int(entry_millisecond.get() or 0)
 
-        scheduled_time = datetime(year, month, day, hour, minute, second, millisecond * 1000, tzinfo=timezone.utc)
-        adjusted_server_time = get_adjusted_server_time()
+        # 로컬 시간으로 예약 시각 생성 (naive datetime)
+        scheduled_time = datetime(year, month, day, hour, minute, second, millisecond * 1000)
 
         x = int(entry_x.get())
         y = int(entry_y.get())
@@ -55,20 +36,22 @@ def start_clicking():
         status_label.config(text="예약된 시간까지 대기 중...")
         root.update()
 
-        while datetime.now(timezone.utc) < scheduled_time:
+        # 로컬 시간 기준 대기
+        while datetime.now() < scheduled_time:
             time.sleep(0.005)
 
-        actual_start_time = datetime.now(timezone.utc)
+        actual_start_time = datetime.now()
         start_perf = time.perf_counter()
 
         for _ in range(count):
             click(x, y)
             time.sleep(0.025)
 
-        end_perf = time.perf_counter()
-        duration = end_perf - start_perf
+        duration = time.perf_counter() - start_perf
 
-        status_label.config(text=f"{count}회 클릭 완료!\n소요 시간: {duration:.4f}초\n실제 시작: {actual_start_time.strftime('%H:%M:%S.%f')}")
+        status_label.config(
+            text=f"{count}회 클릭 완료!\n소요 시간: {duration:.4f}초\n실제 시작: {actual_start_time.strftime('%H:%M:%S.%f')}"
+        )
 
     except Exception as e:
         status_label.config(text=f"오류 발생: {e}")
@@ -100,24 +83,23 @@ def start_listening():
     listener = mouse.Listener(on_click=on_click)
     listener.start()
 
-# 서버시간 불러오기 함수
+# 로컬 시간 표시 (버튼)
 def fetch_server_time():
-    try:
-        adjusted_server_time = get_adjusted_server_time()
-        server_time_label.config(text=f"서버시간: {adjusted_server_time.strftime('%Y-%m-%d %H:%M:%S')}")
-    except Exception as e:
-        server_time_label.config(text=f"서버시간 가져오기 실패: {e}")
+    now_local = datetime.now()
+    server_time_label.config(text=f"현재 로컬시간: {now_local.strftime('%Y-%m-%d %H:%M:%S')}")
 
 
-# GUI 구성코드
+# ---------------- GUI ----------------
+
 # 다시 root.deiconify()로 창을 보이게 만듦
 root.deiconify()
 root.title("AutoClicker for macOS")
 root.geometry("600x600")
 
-# 서버시간 불러오기
-tk.Button(root, text="서버시간 불러오기", command=fetch_server_time).pack(pady=5)
-server_time_label = tk.Label(root, text="서버시간: (미확인)")
+
+# 로컬 시간 확인 버튼
+tk.Button(root, text="현재 시간 확인", command=fetch_server_time).pack(pady=5)
+server_time_label = tk.Label(root, text="현재 로컬시간: (미확인)")
 server_time_label.pack(pady=5)
 
 # 예약 시간 입력 프레임
@@ -171,12 +153,11 @@ def show_guide():
 
     guide_text = (
         "🎯 AutoClicker 사용 가이드 🎯\n\n"
-        "1. '서버시간 불러오기'를 눌러 현재 서버시간을 확인하세요.\n"
+        "1. '현재 시간 확인'을 눌러 현재 시간을 불러오세요.\n"
         "2. 예약 시간을 입력하세요 (년-월-일 시:분:초:밀리초).\n"
         "    (ex. 2002년 9월 12일 9시 12분 12초 912ms.\n"
         "3. 우클릭으로 클릭할 좌표를 등록하세요.\n"
-        "4. 클릭 횟수를 입력하고 '클릭 예약 시작'을 누르세요.\n\n"
-        "⚡ 모든 작업은 jypfans.com의 서버시간을 기준으로 정밀하게 실행됩니다.\n\n\n\n"
+        "4. 클릭 횟수를 입력하고 '클릭 예약 시작'을 누르세요.\n\n\n\n"
         "⚠️ 클릭이 안 될 경우\n"
         "설정 -> 개인정보 보호 및 보안 -> 손쉬운 사용 -> AutoClicker 활성화"
     )
