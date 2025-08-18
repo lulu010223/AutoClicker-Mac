@@ -151,8 +151,8 @@ def fetch_time_button():
         server_time_label.config(text=f"서버시간[{host}] 기준({tz}): {now_in_basis.strftime('%Y-%m-%d %H:%M:%S')}")
         basis_label.config(text=f"기준: {tz}")
     except Exception as e:
-        print("시간 가져오기 실패:", e)
-        server_time_label.config(text=f"서버시간 가져오기 실패: {e}")
+        print("⚠️서버시간 가져오기 실패\n(유효한 url을 입력해주세요.)")
+        server_time_label.config(text=f"⚠️서버시간 가져오기 실패\n(유효한 url을 입력해주세요.)")
         # 기준은 변경하지 않음 (직전 기준 유지). 처음이라면 로컬 기준일 가능성 높음.
 
 # ---------------- GUI ----------------
@@ -206,20 +206,20 @@ tk.Button(root, text="클릭 예약 시작", command=start_clicking).pack(pady=1
 status_label = tk.Label(root, text=""); status_label.pack(pady=14)
 footer_label = tk.Label(root, text="made by lulu", font=("Helvetica", 15), fg="#A4A4A4"); footer_label.pack(pady=6)
 
-# 가이드
-# def show_guide():
-#     g = tk.Toplevel(root); g.title("사용 가이드"); g.geometry("480x250"); g.resizable(False, False)
-#     tk.Label(g, text=(
-#         "🎯 AutoClicker 사용 가이드\n\n"
-#         "1) '시간 불러오기'를 눌러 기준 타임존을 설정하세요.\n"
-#         "   - URL이 비어있으면 로컬 타임존이 기준이 됩니다.\n"
-#         "   - HTTP Date가 있는 서버는 UTC 기준이 됩니다.\n"
-#         "   - worldtimeapi.org처럼 timezone을 주는 URL은 그 타임존이 기준이 됩니다.\n"
-#         "2) 예약 시간은 위 '기준' 라벨의 타임존 기준으로 입력하세요.\n"
-#         "3) 우클릭으로 좌표 등록 → 클릭 횟수 입력 → '클릭 예약 시작'\n\n"
-#         "⚠️ 클릭이 안 되면 손쉬운 사용 권한을 확인하세요."
-#     ), justify="left", wraplength=480).pack(padx=10, pady=12)
-#     tk.Button(g, text="닫기", command=g.destroy).pack(pady=10)
+# 가이드 팝업
+def show_guide():
+    g = tk.Toplevel(root); g.title("사용 가이드"); g.geometry("480x250"); g.resizable(False, False)
+    tk.Label(g, text=(
+        "🎯 AutoClicker 사용 가이드\n\n"
+        "1) '시간 불러오기'를 눌러 기준 타임존을 설정하세요.\n"
+        "   - URL이 비어있으면 로컬 타임존이 기준이 됩니다.\n"
+        "   - HTTP Date가 있는 서버는 UTC 기준이 됩니다.\n"
+        "   - worldtimeapi.org처럼 timezone을 주는 URL은 그 타임존이 기준이 됩니다.\n"
+        "2) 예약 시간은 위 '기준' 라벨의 타임존 기준으로 입력하세요.\n"
+        "3) 우클릭으로 좌표 등록 → 클릭 횟수 입력 → '클릭 예약 시작'\n\n"
+        "⚠️ 오토클릭이 정상적으로 작동하지 않을 시 *손쉬운 사용 권한*을 확인하세요."
+    ), justify="left", wraplength=480).pack(padx=10, pady=12)
+    tk.Button(g, text="닫기", command=g.destroy).pack(pady=10)
 
-# root.after(100, show_guide)
+root.after(100, show_guide)
 root.mainloop()
