@@ -117,7 +117,7 @@ class AppController:
             t0 = time.perf_counter()
             for _ in range(cnt):
                 self.click(x, yv)
-                time.sleep(0.025)
+                time.sleep(0.02)
             dur = time.perf_counter() - t0
 
             self.w["status_label"].config(

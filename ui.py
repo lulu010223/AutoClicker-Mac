@@ -9,7 +9,7 @@ def build_ui(root, controller):
 
     # 상단: URL 입력 + 버튼
     server_time_label = tk.Label(root, text="서버/로컬 시간: (미확인)")
-    server_time_label.pack(pady=(20,5))
+    server_time_label.pack(pady=(30,5))
     
     url_des = tk.Label(root, text="🔽 url을 입력하세요")
     url_des.pack(pady=(5, 0))
@@ -51,18 +51,19 @@ def build_ui(root, controller):
     tk.Label(frame_time, text="ms").pack(side="left", padx=(0,2))
 
     # 좌표/횟수
-    tk.Label(text="X좌표                   Y좌표").pack(pady=(15,2))
 
     coords_frame = tk.Frame(root)
-    coords_frame.pack(pady=5, anchor='center')
-
-    tk.Label(coords_frame).pack(side=tk.LEFT, padx=(0, 4))
+    coords_frame.pack()
+    
+    ## X좌표
+    tk.Label(coords_frame,text="X좌표").grid(row=0, column=0, padx=(0,3), pady=(10,0))
     entry_x = tk.Entry(coords_frame, width=8)
-    entry_x.pack(side=tk.LEFT, padx=(0, 10))
+    entry_x.grid(row=1, column=0, padx=(0,3), pady=(0,10))
 
-    tk.Label(coords_frame).pack(side=tk.LEFT, padx=(0, 4))
+    ## Y좌표
+    tk.Label(coords_frame,text="Y좌표").grid(row=0, column=1, padx=(3,0), pady=(10,0))
     entry_y = tk.Entry(coords_frame, width=8)
-    entry_y.pack(side=tk.LEFT, padx=(0, 10))
+    entry_y.grid(row=1, column=1, padx=(3,0), pady=(0,10))
 
     tk.Button(root, text="우클릭으로 좌표 등록", command=controller.start_listening).pack(pady=(2,15))
 
@@ -76,24 +77,28 @@ def build_ui(root, controller):
     status_label.pack(pady=14)
 
     footer_label = tk.Label(root, text="© lulu",
-                            font=("Helvetica", 15), fg="#A4A4A4")
+                            font=("Helvetica", 10), fg="#A4A4A4")
     footer_label.pack(pady=6)
 
     # 가이드 버튼(선택): 최초 100ms 후 비모달 팝업
     def show_guide():
         g = tk.Toplevel(root)
         g.title("사용 가이드")
-        g.geometry("480x250")
+        g.geometry("450x270")
         g.resizable(False, False)
+
+        # tk.Label(root, text="🎯 AutoClicker 사용 가이드", font=("Helvetica", 15, "bold")).pack(pady=(10,5))
+
         msg = (
         "🎯 AutoClicker 사용 가이드\n\n"
-        "1) '시간 불러오기'를 눌러 기준 타임존을 설정하세요.\n"
-        "   - URL이 비어있으면 로컬 타임존이 기준이 됩니다.\n"
-        "   - HTTP Date가 있는 서버는 UTC 기준이 됩니다.\n"
-        "   - worldtimeapi.org처럼 timezone을 주는 URL은 그 타임존이 기준이 됩니다.\n"
-        "2) 예약 시간은 위 '기준' 라벨의 타임존 기준으로 입력하세요.\n"
-        "3) 우클릭으로 좌표 등록 → 클릭 횟수 입력 → '클릭 예약 시작'\n\n"
-        "⚠️ 오토클릭이 정상적으로 작동하지 않을 시 *손쉬운 사용 권한*을 확인하세요."
+        "1) URL을 입력한 후 '시간 불러오기'를 눌러 서버 시간을 확인하세요.\n"
+        "   - URL이 비어있으면 사용 중인 기기의 시간을 기준으로 작동합니다.\n"
+        "2) 예약할 시간을 입력하세요 (년-월-일 시:분:초:밀리초).\n"
+        "   - ex. 2002년 9월 12일 9시 12분 12초 912ms.\n"
+        "3) 우클릭으로 클릭할 좌표를 등록하세요.\n"
+        "4) 클릭할 횟수를 입력하고 '클릭 예약 시작'을 누르세요.\n\n"
+        "⚠️ 클릭이 안 될 경우\n"
+        "설정 -> 개인정보 보호 및 보안 -> 손쉬운 사용 -> AutoClicker 활성화"
         )
         tk.Label(g, text=msg, justify="left", wraplength=480).pack(padx=10, pady=12)
         tk.Button(g, text="닫기", command=g.destroy).pack(pady=10)
