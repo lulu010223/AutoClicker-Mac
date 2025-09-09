@@ -3,6 +3,7 @@ build/
 dist/
 dmg_folder/
 AutoClicker.dmg
+build_dmg.manual.sh
 
 # PyInstaller 관련
 *.spec

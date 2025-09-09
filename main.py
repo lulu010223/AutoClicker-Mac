@@ -108,7 +108,7 @@ class AppController:
             x = int(self.w["entry_x"].get()); yv = int(self.w["entry_y"].get())
             cnt = int(self.w["entry_count"].get())
 
-            self.w["status_label"].config(text=f"예약 대기 중... (기준: {tz})"); self.root.update()
+            self.w["status_label"].config(text=f"예약된 시간 까지 대기 중..."); self.root.update()
 
             while datetime.now(tz) < scheduled:
                 time.sleep(0.005)
@@ -117,11 +117,11 @@ class AppController:
             t0 = time.perf_counter()
             for _ in range(cnt):
                 self.click(x, yv)
-                time.sleep(0.02)
+                time.sleep(0.035)
             dur = time.perf_counter() - t0
 
             self.w["status_label"].config(
-                text=f"{cnt}회 클릭 완료!\n소요 시간: {dur:.4f}초\n실제 시작({tz}): {actual_start.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]}"
+                text=f"{cnt}회 클릭 완료!\n소요 시간: {dur:.4f}초"
             )
         except Exception as e:
             self.w["status_label"].config(text=f"오류 발생: {e}")
