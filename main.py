@@ -1,7 +1,7 @@
 # main.py
 import tkinter as tk
 from datetime import datetime, timedelta, timezone
-import time, requests
+import time, requests, threading
 import Quartz.CoreGraphics as CG
 from pynput import mouse
 from email.utils import parsedate_to_datetime
@@ -108,21 +108,51 @@ class AppController:
             x = int(self.w["entry_x"].get()); yv = int(self.w["entry_y"].get())
             cnt = int(self.w["entry_count"].get())
 
-            self.w["status_label"].config(text=f"예약된 시간 까지 대기 중..."); self.root.update()
+            self.w["status_label"].config(text=f"예약 대기 중... (기준: {tz})")
+            self.root.update()
 
-            while datetime.now(tz) < scheduled:
-                time.sleep(0.005)
+            def worker():
+                # 1) 현재 기준시각에서 목표까지 남은 시간(ns) 기반으로 단계적 대기
+                def now_ns():
+                    return time.perf_counter_ns()
 
-            actual_start = datetime.now(tz)
-            t0 = time.perf_counter()
-            for _ in range(cnt):
-                self.click(x, yv)
-                time.sleep(0.035)
-            dur = time.perf_counter() - t0
+                # 목표 절대 시각(ns): 현재 기준시각 → perf_counter_ns 축으로 변환
+                # (tz 기준 시각 차이를 perf_counter_ns에 맵핑)
+                delta_s = (scheduled - datetime.now(tz)).total_seconds()
+                target_ns = now_ns() + int(delta_s * 1_000_000_000)
 
-            self.w["status_label"].config(
-                text=f"{cnt}회 클릭 완료!\n소요 시간: {dur:.4f}초"
-            )
+                while True:
+                    remain_ns = target_ns - now_ns()
+                    if remain_ns <= 0:
+                        break
+                    # 멀 때는 크게, 가까우면 촘촘히
+                    if remain_ns > 1_000_000:      # > 1 ms
+                        time.sleep(min(0.2, remain_ns / 1_000_000_000))  # 최대 200ms
+                    elif remain_ns > 100_000:      # 0.1~1.0 ms
+                        # 아주 짧은 sleep은 의미가 적어 skip (가벼운 스핀)
+                        pass
+                    else:
+                        # < 0.1 ms: 타이트 스핀
+                        pass
+
+                actual_start = datetime.now(tz)
+
+                # 2) 클릭 루프
+                # 간격이 매우 중요하면 interval_ms를 파라미터로 받아 일정 간격으로 스케줄링
+                # 일단 현재 코드와 유사하게 짧은 지연만 둠
+                t0 = time.perf_counter()
+                for _ in range(cnt):
+                    self.click(x, yv)
+                    # 너무 짧은 간격(<= 5ms)은 OS/Quartz/파이썬 오버헤드로 흔들릴 수 있음
+                    time.sleep(0.010)  # 필요에 따라 0.005~0.015 사이에서 조정
+                dur = time.perf_counter() - t0
+
+                # UI 업데이트는 메인스레드에서
+                self.root.after(0, lambda: self.w["status_label"].config(
+                    text=f"{cnt}회 클릭 완료!\n소요 시간: {dur:.4f}초"))
+
+            threading.Thread(target=worker, daemon=True).start()
+
         except Exception as e:
             self.w["status_label"].config(text=f"오류 발생: {e}")
 
@@ -149,7 +179,7 @@ if __name__ == "__main__":
     root.withdraw()
     root.deiconify()
     root.title("AutoClicker for macOS")
-    root.geometry("400x600")
+    root.geometry("380x600")
 
     app = AppController(root)
     root.mainloop()

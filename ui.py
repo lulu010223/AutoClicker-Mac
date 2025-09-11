@@ -22,7 +22,7 @@ def build_ui(root, controller):
 
     # 상단: URL 입력 + 버튼
     server_time_label = tk.Label(root, text="서버/로컬 시간: (미확인)")
-    server_time_label.pack(pady=(30,5))
+    server_time_label.pack(pady=(15,5))
     
     url_des = tk.Label(root, text="🔽 url을 입력하세요")
     url_des.pack(pady=(5, 0))
@@ -166,9 +166,11 @@ def build_ui(root, controller):
     status_label = tk.Label(root, text="")
     status_label.pack(pady=10)
 
-    footer_label = tk.Label(root, text="© lulu",
-                            font=("Helvetica", 10), fg="#A4A4A4")
-    footer_label.pack(pady=6)
+    footer_frame = tk.Frame(root)
+    footer_frame.pack(side="bottom", fill="x")  # 항상 하단에 붙도록 설정
+
+    footer_label = tk.Label(footer_frame, text="© lulu", font=("Helvetica", 10), fg="#A4A4A4")
+    footer_label.pack(pady=(0,15))
 
     # 가이드 버튼(선택): 최초 100ms 후 비모달 팝업
     def show_guide():
