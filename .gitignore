@@ -16,4 +16,5 @@ __pycache__/
 # macOS 시스템 파일
 .DS_Store
 
-.README.md
+# README 파일
+README.md
