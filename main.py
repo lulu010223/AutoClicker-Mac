@@ -144,7 +144,7 @@ class AppController:
                 for _ in range(cnt):
                     self.click(x, yv)
                     # 너무 짧은 간격(<= 5ms)은 OS/Quartz/파이썬 오버헤드로 흔들릴 수 있음
-                    time.sleep(0.010)  # 필요에 따라 0.005~0.015 사이에서 조정
+                    time.sleep(0.005)  # 필요에 따라 0.005~0.015 사이에서 조정
                 dur = time.perf_counter() - t0
 
                 # UI 업데이트는 메인스레드에서
