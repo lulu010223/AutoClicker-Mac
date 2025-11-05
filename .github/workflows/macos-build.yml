@@ -1,35 +1,16 @@
-name: macOS arm64 & x86_64 build
+name: macOS arm64/x86 build + Universal DMG
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
-concurrency:
-  group: macos-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # ARM64 빌드: macOS-14 (Apple Silicon)
-          - runner: macos-14
-            arch: arm64
-          # Intel 빌드: macOS-13 (Intel)
-          - runner: macos-13
-            arch: x86_64
-
-    runs-on: ${{ matrix.runner }}
-
+  build_arm64:
+    name: Build (arm64)
+    runs-on: macos-14
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Python 3.11
         uses: actions/setup-python@v5
@@ -39,36 +20,187 @@ jobs:
       - name: Install deps
         run: |
           python -m pip install --upgrade pip
-          pip install pyinstaller requests pynput
+          pip install pyinstaller pynput requests
 
-      - name: Build app with PyInstaller
+      - name: PyInstaller (arm64)
+        run: |
+          pyinstaller --noconfirm --windowed \
+            --name AutoClicker-arm64 \
+            --icon lulu.icns \
+            main.py
+
+      - name: Zip app (arm64)
+        run: |
+          cd dist
+          ditto -c -k --sequesterRsrc --keepParent "AutoClicker-arm64.app" "../AutoClicker-arm64.app.zip"
+
+      - name: Package DMG (arm64, manual)
         run: |
           set -e
-          ICON_OPT=""
-          if [ -f lulu.icns ]; then
-            ICON_OPT="--icon lulu.icns"
-          fi
-          # app 이름은 AutoClicker (dist/AutoClicker.app 생성)
-          pyinstaller --noconfirm --windowed --name AutoClicker $ICON_OPT main.py
-          ls -la dist
+          APP="dist/AutoClicker-arm64.app"
+          DMG="AutoClicker-arm64.dmg"
+          RW="AutoClicker-arm64-rw.dmg"
+          SIZE_MB=$(du -sm "$APP" | awk '{print $1 + 50}')
+          hdiutil create -size ${SIZE_MB}m -fs HFS+ -volname "AutoClicker" "$RW"
+          MNT=$(hdiutil attach "$RW" | awk '/Volumes/ {print $3}')
+          ln -s /Applications "$MNT/Applications"
+          cp -R "$APP" "$MNT/"
+          sync
+          hdiutil detach "$MNT"
+          hdiutil convert "$RW" -format UDZO -o "$DMG"
+          rm -f "$RW"
+        shell: bash
 
-      - name: Create DMG (safe hdiutil)
-        run: |
-          set -e
-          APP="dist/AutoClicker.app"
-          OUT="AutoClicker-${{ matrix.arch }}.dmg"
-
-          test -d "$APP"  # sanity check
-          echo "💿 Creating $OUT ..."
-          rm -f "$OUT"
-          # 순수 CLI라 headless CI에서도 안정적으로 동작
-          hdiutil create -volname "AutoClicker" -srcfolder "$APP" -ov -format UDZO "$OUT"
-          ls -lh "$OUT"
-
-      - name: Upload artifacts
+      - name: Upload artifacts (arm64)
         uses: actions/upload-artifact@v4
         with:
-          name: AutoClicker-${{ matrix.arch }}
+          name: arm64-out
           path: |
-            dist/AutoClicker.app
-            AutoClicker-${{ matrix.arch }}.dmg
+            AutoClicker-arm64.app.zip
+            AutoClicker-arm64.dmg
+
+  build_x86:
+    name: Build (x86_64)
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.11 (Intel)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pynput requests
+
+      - name: PyInstaller (x86_64)
+        run: |
+          pyinstaller --noconfirm --windowed \
+            --name AutoClicker-x86_64 \
+            --icon lulu.icns \
+            main.py
+
+      - name: Zip app (x86_64)
+        run: |
+          cd dist
+          ditto -c -k --sequesterRsrc --keepParent "AutoClicker-x86_64.app" "../AutoClicker-x86_64.app.zip"
+
+      - name: Package DMG (x86_64, manual)
+        run: |
+          set -e
+          APP="dist/AutoClicker-x86_64.app"
+          DMG="AutoClicker-x86_64.dmg"
+          RW="AutoClicker-x86_64-rw.dmg"
+          SIZE_MB=$(du -sm "$APP" | awk '{print $1 + 50}')
+          hdiutil create -size ${SIZE_MB}m -fs HFS+ -volname "AutoClicker" "$RW"
+          MNT=$(hdiutil attach "$RW" | awk '/Volumes/ {print $3}')
+          ln -s /Applications "$MNT/Applications"
+          cp -R "$APP" "$MNT/"
+          sync
+          hdiutil detach "$MNT"
+          hdiutil convert "$RW" -format UDZO -o "$DMG"
+          rm -f "$RW"
+        shell: bash
+
+      - name: Upload artifacts (x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: x86-out
+          path: |
+            AutoClicker-x86_64.app.zip
+            AutoClicker-x86_64.dmg
+
+  universal:
+    name: Merge to Universal & DMG
+    needs: [build_arm64, build_x86]
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: arm64-out
+          path: arm64
+
+      - name: Download x86_64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: x86-out
+          path: x86
+
+      - name: Unzip apps
+        run: |
+          ditto -x -k arm64/AutoClicker-arm64.app.zip .
+          ditto -x -k x86/AutoClicker-x86_64.app.zip .
+        shell: bash
+
+      - name: Merge to Universal (lipo)
+        run: |
+          set -e
+          ARM_APP="AutoClicker-arm64.app"
+          X86_APP="AutoClicker-x86_64.app"
+          UNI_APP="AutoClicker.app"
+
+          # 베이스는 ARM 복사
+          rm -rf "$UNI_APP"
+          cp -R "$ARM_APP" "$UNI_APP"
+
+          ARM_EXE="$ARM_APP/Contents/MacOS/AutoClicker-arm64"
+          X86_EXE="$X86_APP/Contents/MacOS/AutoClicker-x86_64"
+          UNI_EXE="$UNI_APP/Contents/MacOS/AutoClicker"
+
+          # 메인 실행파일 합치기
+          lipo -create "$ARM_EXE" "$X86_EXE" -output "$UNI_EXE"
+          chmod +x "$UNI_EXE"
+
+          # Info.plist 수정
+          /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable AutoClicker" "$UNI_APP/Contents/Info.plist" \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string AutoClicker" "$UNI_APP/Contents/Info.plist"
+
+          # 나머지 Mach-O 병합(선택: 필요 파일만)
+          while IFS= read -r -d '' ARM_FILE; do
+            REL="${ARM_FILE#"$ARM_APP/"}"
+            X86_FILE="$X86_APP/$REL"
+            UNI_FILE="$UNI_APP/$REL"
+            [[ -f "$X86_FILE" ]] || continue
+            if file "$ARM_FILE" | grep -q "Mach-O" && file "$X86_FILE" | grep -q "Mach-O"; then
+              TMP=$(mktemp)
+              lipo -create "$ARM_FILE" "$X86_FILE" -output "$TMP"
+              cp "$TMP" "$UNI_FILE"; rm -f "$TMP"
+              [[ -x "$ARM_FILE" ]] && chmod +x "$UNI_FILE"
+            fi
+          done < <(find "$ARM_APP" -type f \( -perm -111 -o -name "*.so" -o -name "*.dylib" \) -print0)
+
+          # adhoc code sign
+          codesign --force --deep --sign - --timestamp=none "$UNI_APP"
+          codesign --verify --deep --strict "$UNI_APP"
+        shell: bash
+
+      - name: Make Universal DMG (manual)
+        run: |
+          set -e
+          APP="AutoClicker.app"
+          DMG="AutoClicker-Universal.dmg"
+          RW="AutoClicker-Universal-rw.dmg"
+
+          SIZE_MB=$(du -sm "$APP" | awk '{print $1 + 60}')
+          hdiutil create -size ${SIZE_MB}m -fs HFS+ -volname "AutoClicker" "$RW"
+          MNT=$(hdiutil attach "$RW" | awk '/Volumes/ {print $3}')
+          ln -s /Applications "$MNT/Applications"
+          cp -R "$APP" "$MNT/"
+          sync
+          hdiutil detach "$MNT"
+          hdiutil convert "$RW" -format UDZO -o "$DMG"
+          rm -f "$RW"
+        shell: bash
+
+      - name: Upload artifacts (Universal)
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-out
+          path: |
+            AutoClicker.app
+            AutoClicker-Universal.dmg
