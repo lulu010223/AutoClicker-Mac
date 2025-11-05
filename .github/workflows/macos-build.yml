@@ -1,87 +1,74 @@
-name: macOS App • Build & DMG
+name: macOS arm64 & x86_64 build
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-macos:
-    name: Build (${{ matrix.arch }})
+  build:
     strategy:
       fail-fast: false
       matrix:
         include:
+          # ARM64 빌드: macOS-14 (Apple Silicon)
           - runner: macos-14
             arch: arm64
+          # Intel 빌드: macOS-13 (Intel)
           - runner: macos-13
             arch: x86_64
+
     runs-on: ${{ matrix.runner }}
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: ${{ runner.os }}-pip-
+          python-version: "3.11"
 
       - name: Install deps
         run: |
           python -m pip install --upgrade pip
           pip install pyinstaller requests pynput
 
-      - name: Build .app with PyInstaller
+      - name: Build app with PyInstaller
         run: |
-          pyinstaller --noconfirm --windowed \
-            --name AutoClicker \
-            --icon lulu.icns \
-            main.py
-          codesign --force --deep --sign - --timestamp=none "dist/AutoClicker.app" || true
+          set -e
+          ICON_OPT=""
+          if [ -f lulu.icns ]; then
+            ICON_OPT="--icon lulu.icns"
+          fi
+          # app 이름은 AutoClicker (dist/AutoClicker.app 생성)
+          pyinstaller --noconfirm --windowed --name AutoClicker $ICON_OPT main.py
+          ls -la dist
 
-      - name: Install create-dmg
-        run: |
-          brew update
-          brew install create-dmg
-
-      - name: Create DMG
+      - name: Create DMG (safe hdiutil)
         run: |
           set -e
           APP="dist/AutoClicker.app"
           OUT="AutoClicker-${{ matrix.arch }}.dmg"
-          create-dmg \
-            --volname "AutoClicker" \
-            --window-pos 200 120 \
-            --window-size 600 400 \
-            --icon-size 100 \
-            --icon "$APP" 175 120 \
-            --app-drop-link 425 120 \
-            "$OUT" \
-            "dist/"
+
+          test -d "$APP"  # sanity check
+          echo "💿 Creating $OUT ..."
+          rm -f "$OUT"
+          # 순수 CLI라 headless CI에서도 안정적으로 동작
+          hdiutil create -volname "AutoClicker" -srcfolder "$APP" -ov -format UDZO "$OUT"
           ls -lh "$OUT"
 
-      - name: Upload artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AutoClicker-${{ matrix.arch }}
-          path: AutoClicker-${{ matrix.arch }}.dmg
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-macos]
-    runs-on: macos-14
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: ./artifacts
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            artifacts/AutoClicker-arm64/AutoClicker-arm64.dmg
-            artifacts/AutoClicker-x86_64/AutoClicker-x86_64.dmg
+          path: |
+            dist/AutoClicker.app
+            AutoClicker-${{ matrix.arch }}.dmg
