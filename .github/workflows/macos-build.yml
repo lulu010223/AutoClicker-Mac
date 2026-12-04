@@ -1,8 +1,12 @@
+
 name: macOS arm64/x86 build + Universal DMG
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 jobs:
